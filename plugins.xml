@@ -1,0 +1,5 @@
+<library path="pliny_event_panel">
+  <class name="pliny/EventPanel" type="pliny::EventPanel" base_class_type="rviz_common::Panel">
+    <description>Discovery and room inference events from the active PLINY exploration run.</description>
+  </class>
+</library>

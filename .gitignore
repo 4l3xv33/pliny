@@ -1,0 +1,19 @@
+# Ignore hidden directories at any depth.
+.*/
+
+__pycache__/
+*.py[cod]
+runs/
+
+# colcon output from builds at the repository root
+/build/
+/install/
+/log/
+
+# Archived Atom voice sessions
+/verified-runs/course-voice-*/
+
+# Local environment settings
+.env
+.env.*
+!.env.example

@@ -1,0 +1,79 @@
+Panels:
+  - Class: pliny/EventPanel
+    Name: PLINY events
+  - Class: rviz_common/Displays
+    Name: Displays
+    Property Tree Widget:
+      Expanded: []
+      Splitter Ratio: 0.5
+Visualization Manager:
+  Class: ""
+  Enabled: true
+  Global Options:
+    Fixed Frame: map
+    Background Color: 33; 38; 44
+    Frame Rate: 20
+  Displays:
+    - Class: rviz_default_plugins/Map
+      Name: Occupancy grid
+      Enabled: true
+      Alpha: 0.48
+      Draw Behind: true
+      Topic: {Value: /pliny/map, Depth: 1, Durability Policy: Transient Local, Reliability Policy: Reliable}
+    - Class: rviz_default_plugins/PointCloud2
+      Name: Observed surfaces
+      Enabled: true
+      Color Transformer: RGB8
+      Position Transformer: XYZ
+      Style: Flat Squares
+      Size (m): 0.085
+      Size (Pixels): 3
+      Decay Time: 0
+      Topic: {Value: /pliny/cloud, Depth: 1, Durability Policy: Transient Local, Reliability Policy: Reliable}
+    - Class: rviz_default_plugins/Path
+      Name: Stretch trajectory
+      Enabled: true
+      Color: 75; 210; 251
+      Line Style: Billboards
+      Line Width: 0.045
+      Offset: {X: 0, Y: 0, Z: 0.06}
+      Topic: {Value: /pliny/path, Depth: 1, Durability Policy: Transient Local, Reliability Policy: Reliable}
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Robot and frontier goal
+      Enabled: true
+      Topic: {Value: /pliny/navigation, Depth: 1, Durability Policy: Transient Local, Reliability Policy: Reliable}
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Room outlines and names
+      Enabled: true
+      Topic: {Value: /pliny/rooms, Depth: 1, Durability Policy: Transient Local, Reliability Policy: Reliable}
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Object detections
+      Enabled: true
+      Topic: {Value: /pliny/objects, Depth: 1, Durability Policy: Transient Local, Reliability Policy: Reliable}
+    - Class: rviz_default_plugins/Image
+      Name: Stretch camera
+      Enabled: false
+      Topic: {Value: /pliny/camera/image, Depth: 1, Durability Policy: Volatile, Reliability Policy: Best Effort}
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Select
+    - Class: rviz_default_plugins/FocusCamera
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Name: Orbit
+      Distance: 26.5
+      Focal Point: {X: 2, Y: 0, Z: 0.1}
+      Near Clip Distance: 0.01
+      Pitch: 1.08
+      Target Frame: <Fixed Frame>
+      Yaw: 1.64
+Window Geometry:
+  Height: 780
+  Width: 1160
+  X: 5
+  Y: 35
+  Hide Left Dock: false
+  Hide Right Dock: false

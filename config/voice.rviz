@@ -1,0 +1,16 @@
+Panels:
+  - Class: pliny/EventPanel
+    Name: PLINY events
+Visualization Manager:
+  Class: ""
+  Enabled: true
+  Global Options:
+    Fixed Frame: map
+    Background Color: 33; 38; 44
+    Frame Rate: 10
+  Displays: []
+  Name: root
+Window Geometry:
+  Height: 640
+  Width: 960
+  Hide Left Dock: false

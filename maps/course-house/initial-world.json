@@ -1,0 +1,159 @@
+{
+  "robot_at": "kitchen-waypoint",
+  "holding": null,
+  "rooms": {
+    "kitchen": {
+      "delivery_surface": "kitchen-counter"
+    },
+    "living-room": {
+      "delivery_surface": "coffee-table",
+      "aliases": [
+        "lounge"
+      ]
+    },
+    "bedroom": {
+      "delivery_surface": "nightstand"
+    }
+  },
+  "stations": {
+    "kitchen-waypoint": {
+      "kind": "waypoint",
+      "room": "kitchen"
+    },
+    "pickup-counter": {
+      "kind": "surface",
+      "room": "kitchen"
+    },
+    "kitchen-counter": {
+      "kind": "surface",
+      "room": "kitchen"
+    },
+    "milk-counter": {
+      "kind": "surface",
+      "room": "kitchen"
+    },
+    "sink": {
+      "kind": "container",
+      "room": "kitchen",
+      "open": true,
+      "always_open": true
+    },
+    "coffee-table": {
+      "kind": "surface",
+      "room": "living-room"
+    },
+    "nightstand": {
+      "kind": "surface",
+      "room": "bedroom"
+    }
+  },
+  "items": {
+    "jam-jar": {
+      "at": "pickup-counter",
+      "aliases": [
+        "jar",
+        "jam"
+      ]
+    },
+    "water-bottle": {
+      "at": "sink",
+      "aliases": [
+        "bottle",
+        "bottle of water"
+      ]
+    },
+    "milk-container": {
+      "at": "milk-counter",
+      "aliases": [
+        "milk",
+        "milk carton"
+      ]
+    }
+  },
+  "connections": [
+    [
+      "kitchen-waypoint",
+      "pickup-counter"
+    ],
+    [
+      "kitchen-waypoint",
+      "kitchen-counter"
+    ],
+    [
+      "kitchen-waypoint",
+      "milk-counter"
+    ],
+    [
+      "kitchen-waypoint",
+      "sink"
+    ],
+    [
+      "kitchen-waypoint",
+      "coffee-table"
+    ],
+    [
+      "kitchen-waypoint",
+      "nightstand"
+    ],
+    [
+      "pickup-counter",
+      "kitchen-counter"
+    ],
+    [
+      "pickup-counter",
+      "milk-counter"
+    ],
+    [
+      "pickup-counter",
+      "sink"
+    ],
+    [
+      "pickup-counter",
+      "coffee-table"
+    ],
+    [
+      "pickup-counter",
+      "nightstand"
+    ],
+    [
+      "kitchen-counter",
+      "milk-counter"
+    ],
+    [
+      "kitchen-counter",
+      "sink"
+    ],
+    [
+      "kitchen-counter",
+      "coffee-table"
+    ],
+    [
+      "kitchen-counter",
+      "nightstand"
+    ],
+    [
+      "milk-counter",
+      "sink"
+    ],
+    [
+      "milk-counter",
+      "coffee-table"
+    ],
+    [
+      "milk-counter",
+      "nightstand"
+    ],
+    [
+      "sink",
+      "coffee-table"
+    ],
+    [
+      "sink",
+      "nightstand"
+    ],
+    [
+      "coffee-table",
+      "nightstand"
+    ]
+  ]
+}

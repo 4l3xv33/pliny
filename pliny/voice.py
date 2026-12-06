@@ -256,7 +256,7 @@ def main(argv=None):
         planner = None
         display = None
         try:
-            planner = VoicePlanner(args.survey, args.out, server=args.server, execution=args.execution,
+            planner = VoicePlanner(args.survey, server=args.server, execution=args.execution,
                                    world=args.world, viewer=args.viewer,
                                    resume_exploration=args.resume_exploration, course_map=args.course_map)
             if args.resume_exploration:

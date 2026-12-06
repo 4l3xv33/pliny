@@ -16,7 +16,7 @@ from scipy.spatial import cKDTree
 
 from .assets import resolve_scene_assets
 from .course_scene import course_xml, load_course_scene
-from .house import Box, FLOORS, HouseMap, _fixtures
+from .house import Box, HouseMap, _fixtures
 
 # Test-fixture displacements, in simulator axes. These are never published.
 _SHIFTS = {
@@ -181,7 +181,6 @@ class ExploreSim:
             self.model, self._house, self._original = _scene(layout)
             self.data = mujoco.MjData(self.model)
         self.renderer = None
-        self._base = self.model.body("base_link").id
         self._cam = self.model.camera("d435i_camera_rgb").id
 
         def address(body):

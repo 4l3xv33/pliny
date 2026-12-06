@@ -27,7 +27,7 @@ def verify_spoken_item(command, goal, world):
 
 
 class VoicePlanner:
-    def __init__(self, survey, out, server=None, execution="survey", world=None, viewer=False,
+    def __init__(self, survey, *, server=None, execution="survey", world=None, viewer=False,
                  resume_exploration=None, course_map=None):
         if execution not in {"survey", "house", "course"}:
             raise ValueError("Choose survey, house, or course execution")
@@ -39,7 +39,6 @@ class VoicePlanner:
             raise ValueError("House physics uses its own live state, which differs from the survey")
         if viewer and execution == "survey":
             raise ValueError("The MuJoCo viewer requires house execution")
-        self.out = Path(out)
         self.server = server
         self.execution = execution
         self.backend = None

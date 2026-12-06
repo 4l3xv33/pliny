@@ -1,7 +1,6 @@
 """Publish a finished survey as a reusable map, separate from session diagnostics."""
 
 import argparse
-import hashlib
 import json
 import math
 import os
@@ -10,7 +9,6 @@ import shutil
 import sys
 from tempfile import TemporaryDirectory
 
-import numpy as np
 import yaml
 
 
@@ -41,11 +39,11 @@ def _scene_reference(xml, folder):
         base, relative = "course-materials", xml.relative_to(materials)
     else:
         base, relative = "map", os.path.relpath(xml, folder)
-    return {"base": base, "path": str(relative), "sha256": hashlib.sha256(xml.read_bytes()).hexdigest()}
+    return {"base": base, "path": str(relative)}
 
 
 def scene_for_map(folder):
-    """Resolve the matching scene after relocation and reject changed XML before launch."""
+    """Resolve the saved scene path and check that the XML file exists."""
     folder = Path(folder).expanduser().resolve()
     if not (folder / "map.yaml").is_file() or not (folder / "exploration.json").is_file():
         raise ValueError(f"Expected a saved PLINY map folder with map.yaml and exploration.json: {folder}")
@@ -56,21 +54,16 @@ def scene_for_map(folder):
     if scene is None and metadata.get("status") == "finished":
         # Older course exports always used this single instructor scene.
         xml = _materials() / COURSE_XML
-        digest = metadata.get("source_sha256")
     else:
         if not isinstance(scene, dict) or scene.get("base") not in ("course-materials", "map"):
             raise ValueError(f"The saved map in {folder} does not identify its scene.")
         relative = scene.get("path")
-        digest = scene.get("sha256")
-        if (not isinstance(relative, str) or not relative or Path(relative).is_absolute()
-                or not isinstance(digest, str) or len(digest) != 64):
+        if not isinstance(relative, str) or not relative or Path(relative).is_absolute():
             raise ValueError(f"Invalid scene reference in {folder / 'exploration.json'}.")
         base = _materials() if scene["base"] == "course-materials" else folder
         xml = (base / relative).resolve()
     if not xml.is_file():
         raise ValueError(f"Saved map scene XML was not found at {xml} (map: {folder}).")
-    if digest is not None and hashlib.sha256(xml.read_bytes()).hexdigest() != digest:
-        raise ValueError(f"The scene XML at {xml} differs from the scene used to create {folder}.")
     return xml
 
 
@@ -126,12 +119,6 @@ def export_map(source, target, *, xml):
         raise ValueError("Choose a map output separate from the running survey.")
     origin = check_source(source)
     scene = _scene_reference(xml, target)
-    checkpoint = source / "course-state.npz"
-    if checkpoint.is_file():
-        with np.load(checkpoint, allow_pickle=False) as state:
-            signature = json.loads(str(state["signature"]))
-        if signature["course_sha256"] != scene["sha256"]:
-            raise ValueError("The supplied XML differs from the XML used in this survey.")
     target.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix=".pliny-export-", dir=target.parent) as temp:
         staged = Path(temp) / "map"

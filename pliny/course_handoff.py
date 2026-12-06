@@ -7,14 +7,11 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
-from .course_scene import course_xml
-
 STATE = mujoco.mjtState.mjSTATE_INTEGRATION
 
 
 def _signature(model):
     return {
-        "course_sha256": hashlib.sha256(course_xml().read_bytes()).hexdigest(),
         "model_names_sha256": hashlib.sha256(model.names).hexdigest(),
         "mujoco_version": mujoco.__version__,
         "state_spec": int(STATE),
@@ -41,7 +38,9 @@ def resume_course_state(folder, model, data):
         raise ValueError("Only a finished survey of the instructor's course scene can start an Atom session")
     with np.load(folder / "course-state.npz", allow_pickle=False) as saved:
         state, pose, trace = saved["state"], saved["map_pose"], saved["world_trace"]
-        if json.loads(str(saved["signature"])) != _signature(model):
+        signature = json.loads(str(saved["signature"]))
+        signature.pop("course_sha256", None)  # Legacy checkpoints included the source XML digest.
+        if signature != _signature(model):
             raise ValueError("The exploration checkpoint and the current MuJoCo course model differ")
         if (state.shape != (mujoco.mj_stateSize(model, STATE),) or pose.shape != (3,)
                 or trace.ndim != 2 or trace.shape[1] != 3 or not len(trace)

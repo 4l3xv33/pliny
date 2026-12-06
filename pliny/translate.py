@@ -25,7 +25,7 @@ def local_server(out):
     """Load the project model on loopback for this request and release it afterwards."""
     runtime = PROJECT / ".local-llm"
     binary = runtime / "bin" / "llama-server"
-    weights = runtime / "models" / "Qwen3-4B-Instruct-2507-Q4_K_M.gguf"
+    weights = PROJECT / "models" / "llm" / "Qwen3-4B-Instruct-2507-Q4_K_M.gguf"
     if not binary.is_file() or not weights.is_file():
         raise PlanningError(
             "Local model or runtime missing. Run bash tools/setup_local_llm.sh once."

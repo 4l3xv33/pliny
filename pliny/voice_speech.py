@@ -4,7 +4,7 @@ import sys
 import wave
 from pathlib import Path
 
-MODELS = Path(__file__).resolve().parents[1] / ".local-llm" / "models"
+MODELS = Path(__file__).resolve().parents[1] / "models"
 
 
 def main():
@@ -12,7 +12,7 @@ def main():
     if action == "transcribe":
         from faster_whisper import WhisperModel
 
-        model = WhisperModel(str(MODELS / "whisper-base.en"), device="cpu",
+        model = WhisperModel(str(MODELS / "stt" / "whisper-base.en"), device="cpu",
                              compute_type="int8", local_files_only=True)
         segments, _ = model.transcribe(filename, language="en", vad_filter=True,
                                        vad_parameters={"min_speech_duration_ms": 80,
@@ -22,7 +22,7 @@ def main():
     elif action == "speak":
         from piper_tts import PiperVoice
 
-        voice = PiperVoice.load(str(MODELS / "piper-lessac" / "en_US-lessac-medium.onnx"))
+        voice = PiperVoice.load(str(MODELS / "tts" / "piper-lessac" / "en_US-lessac-medium.onnx"))
         with wave.open(filename, "wb") as audio:
             voice.synthesize_wav(sys.stdin.read(), audio)
     else:

@@ -87,16 +87,19 @@ class LocalVision:
     def __init__(
         self, device="auto", model_dir=None, detection_threshold=0.25, segment_threshold=0.40
     ):
-        root = Path(model_dir or os.environ.get("PLINY_MODEL_DIR") or PROJECT / ".vision-models")
-        if (
-            not (root / "yolov8n.pt").is_file()
-            or not (root / "segformer-b0/model.safetensors").is_file()
-        ):
+        root = Path(model_dir or os.environ.get("PLINY_MODEL_DIR") or PROJECT / "models")
+        detector_path = root / "object-detection" / "yolov8n.pt"
+        seg_path = root / "semantic-segmentation" / "segformer-b0"
+        # Explicit overrides can still point to an older flat weights directory.
+        if (model_dir or os.environ.get("PLINY_MODEL_DIR")) and not detector_path.exists() and (root / "yolov8n.pt").is_file():
+            detector_path = root / "yolov8n.pt"
+            seg_path = root / "segformer-b0"
+        if not detector_path.is_file() or not (seg_path / "model.safetensors").is_file():
             raise FileNotFoundError(
                 f"Missing local weights in {root}. Run bash tools/setup_vision.sh"
             )
-        os.environ.setdefault("YOLO_CONFIG_DIR", str(root / "settings"))
-        os.environ.setdefault("HF_HOME", str(root / "huggingface"))
+        os.environ.setdefault("YOLO_CONFIG_DIR", str(PROJECT / ".vision-models" / "settings"))
+        os.environ.setdefault("HF_HOME", str(PROJECT / ".vision-models" / "huggingface"))
         os.environ["YOLO_OFFLINE"] = "true"
         os.environ["YOLO_AUTOINSTALL"] = "false"
         import torch
@@ -109,10 +112,9 @@ class LocalVision:
         self.device = torch.device(device)
         if self.device.type == "cuda" and not torch.cuda.is_available():
             raise RuntimeError("CUDA requested but PyTorch cannot access this device.")
-        self.detector = YOLO(str(root / "yolov8n.pt"))
-        course_weights = PROJECT / "models" / "household-yolov8n.pt"
+        self.detector = YOLO(str(detector_path))
+        course_weights = PROJECT / "models" / "object-detection" / "household-yolov8n.pt"
         self.course_detector = YOLO(str(course_weights)) if course_weights.is_file() else None
-        seg_path = root / "segformer-b0"
         self.processor = SegformerImageProcessor.from_pretrained(seg_path, local_files_only=True)
         self.segmenter = (
             SegformerForSemanticSegmentation.from_pretrained(

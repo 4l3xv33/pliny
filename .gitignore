@@ -17,3 +17,12 @@ runs/
 .env
 .env.*
 !.env.example
+
+# Downloaded model weights and interrupted Qwen downloads
+/models/object-detection/yolov8n.pt
+/models/semantic-segmentation/segformer-b0/
+/models/llm/*.gguf
+/models/llm/*.gguf.partial
+/models/llm/*.gguf.partial.failed
+/models/stt/whisper-base.en/
+/models/tts/piper-lessac/

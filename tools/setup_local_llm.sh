@@ -15,7 +15,7 @@ if [[ $(uname -s) != Linux || $(uname -m) != x86_64 ]]; then
     echo "The bundled runtime targets Linux x86-64." >&2
     exit 1
 fi
-mkdir -p "$cache"/{bin,build,models}
+mkdir -p "$cache"/{bin,build} "$root/models/llm"
 exec 9>"$cache/setup.lock"
 flock 9
 
@@ -60,5 +60,5 @@ fi
 ln -sfn "../runtime-$release/llama-server" "$cache/bin/llama-server"
 
 fetch "https://huggingface.co/$repo/resolve/$revision/$model?download=true" \
-    "$cache/models/$model" 3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597
-echo "Local Qwen model and llama.cpp runtime ready in $cache"
+    "$root/models/llm/$model" 3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597
+echo "Qwen weights ready in $root/models/llm; llama.cpp runtime ready in $cache"

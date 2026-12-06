@@ -75,7 +75,7 @@ class Speech:
         self.helper = PROJECT / "pliny/voice_speech.py"
         self.receiver = PROJECT / "tools/receive_atom.py"
         if not self.python.is_file():
-            raise RuntimeError(f"Missing local speech environment: {self.python}")
+            raise RuntimeError(f"Missing local speech environment: {self.python}. Run bash tools/setup_speech.sh")
 
     def run(self, command, **kwargs):
         result = subprocess.run(command, capture_output=True, text=True,

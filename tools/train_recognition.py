@@ -20,12 +20,12 @@ def main():
         parser.error(f"Choose a new training directory: {out}")
     if not args.data.is_file():
         parser.error(f"Dataset configuration missing: {args.data}")
-    models = PROJECT / ".vision-models"
-    settings_dir = models / "settings"
+    cache = PROJECT / ".vision-models"
+    settings_dir = cache / "settings"
     os.environ["YOLO_CONFIG_DIR"] = str(settings_dir)
     os.environ["YOLO_OFFLINE"] = "true"
     os.environ["YOLO_AUTOINSTALL"] = "false"
-    os.environ["MPLCONFIGDIR"] = str(models / "matplotlib")
+    os.environ["MPLCONFIGDIR"] = str(cache / "matplotlib")
 
     from ultralytics import YOLO, settings
 
@@ -52,7 +52,7 @@ def main():
     font = settings_dir / "Arial.ttf"
     if fallback.exists() and not font.exists():
         font.symlink_to(fallback)
-    model = YOLO(str(models / "yolov8n.pt"))
+    model = YOLO(str(PROJECT / "models" / "object-detection" / "yolov8n.pt"))
     model.train(
         data=str(args.data.resolve()),
         project=str(out.parent),

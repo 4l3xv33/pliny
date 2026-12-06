@@ -114,7 +114,10 @@ def regions_from_grid(grid, resolution, old_doors=()):
     # A diagonal wall can fall between raster centers. Check both sampling phases
     # and project the detected doorways back onto the original grid.
     floor = crop == 0
-    cuts = np.zeros_like(occupied)
+    # Apply the same one-cell margin to observed walls and doorway cuts. A
+    # small scan gap beside a cut must not reconnect the two room cores.
+    # This affects segmentation only; navigation keeps the original grid.
+    cuts = occupied.copy()
     if bearing is not None:
         raster = np.where(floor, 1, 2 * occupied).astype(np.uint8)
         for phase in (0.0, 0.5):
@@ -147,7 +150,9 @@ def regions_from_grid(grid, resolution, old_doors=()):
     if not np.any(valid):
         return labels
     distance, indices = ndimage.distance_transform_edt(~valid, return_indices=True)
-    grown = np.where(floor & (distance * resolution <= 0.30), components[tuple(indices)], 0)
+    # Recover the extra cell of margin as floor labels are returned to the map.
+    # Doorway neighbors should meet on free floor after their cores are separated.
+    grown = np.where(floor & (distance * resolution <= 0.30 + resolution), components[tuple(indices)], 0)
     labels[y0:y1, x0:x1] = grown
     return labels
 
@@ -182,35 +187,65 @@ CUE_BY_LABEL = {
 }
 
 
-def semantic_name(tracks, hull, resolution, neighbors):
-    # Reject bed patches at floor height, a frequent false positive when furniture
-    # is partly visible and the segmentation covers the floor in front of it.
-    groups = defaultdict(dict)
-    for track in tracks:
+# A more general detection can corroborate a nearby specific one. A screen
+# alone gives no room vote; a generic table alone retains its weak table vote.
+CUE_BY_LABEL["screen"] = ("living room", "screen", 0.0)
+CUE_FAMILY = {"screen": "television", "table": "coffee table"}
+
+
+def landmark_votes(tracks):
+    """Return one vote per cue, supported by views of one physical landmark."""
+    families = defaultdict(list)
+    for track in sorted(tracks, key=lambda t: (-t["max_confidence"], t["label"], tuple(t["position_m"]))):
         key = CUE_BY_LABEL.get(track["label"].lower().strip())
         if key is None:
             continue
         room, cue, weight = key
         confidence = float(track["max_confidence"])
-        if confidence < 0.40 or (cue == "bed" and not 0.20 <= track["position_m"][2] <= 1.5):
+        position = track["position_m"]
+        if confidence < 0.40 or (cue == "bed" and not 0.20 <= position[2] <= 1.5):
             continue
-        info = groups[room].setdefault(cue, {"views": set(), "confidence": 0.0, "weight": weight})
-        info["views"].update(track["views"])
-        info["confidence"] = max(info["confidence"], confidence)
+        clusters = families[room, CUE_FAMILY.get(cue, cue)]
+        # Depth projections from the two models can fall on adjoining parts
+        # of the same object. Limit the full cluster diameter to half a meter
+        # so a chain of patches cannot join separate pieces of furniture.
+        distance, index = min(
+            ((max(math.dist(position, t["position_m"]) for t in cluster), i)
+             for i, cluster in enumerate(clusters)),
+            default=(math.inf, -1),
+        )
+        if distance > 0.5:
+            clusters.append([track])
+        else:
+            clusters[index].append(track)
+
+    votes = defaultdict(dict)
+    for (room, family), clusters in families.items():
+        for cluster in clusters:
+            names = [CUE_BY_LABEL[t["label"].lower().strip()] for t in cluster]
+            _, cue, weight = max(names, key=lambda name: name[2])
+            if not weight:
+                continue
+            specific = [t for t, name in zip(cluster, names) if name[1] == cue]
+            specific_views = {v for t in specific for v in t["views"]}
+            views = {v for t in cluster for v in t["views"]}
+            confidence = max(t["max_confidence"] for t in specific)
+            score = weight * min(1.0, 0.55 + 0.20 * (len(views) - 1)) * (0.6 + 0.4 * confidence)
+            if cue in votes[room] and votes[room][cue][0] >= score:
+                continue
+            detail = dict(cue=cue, views=len(views), max_confidence=round(confidence, 2))
+            if views - specific_views:
+                detail["specific_views"] = len(specific_views)
+                detail["supporting_cue"] = next(name[1] for name in names if name[1] != cue)
+            votes[room][cue] = (score, detail)
+    return votes
+
+
+def semantic_name(tracks, hull, resolution, neighbors):
     scores, evidence = {}, {}
-    for room, cues in groups.items():
-        evidence[room] = []
-        score = 0.0
-        for cue, info in sorted(cues.items()):
-            count = len(info["views"])
-            # Count a frame once even when two models recognize the same object.
-            # Repeated rays or patches within the same frame add no support.
-            confidence = info["confidence"]
-            score += info["weight"] * min(1.0, 0.55 + 0.20 * (count - 1)) * (0.6 + 0.4 * confidence)
-            evidence[room].append(
-                {"cue": cue, "views": count, "max_confidence": round(confidence, 2)}
-            )
-        scores[room] = score
+    for room, votes in landmark_votes(tracks).items():
+        scores[room] = sum(score for score, _ in votes.values())
+        evidence[room] = [votes[cue][1] for cue in sorted(votes)]
 
     # A hallway calls for a narrow, elongated region joining at least two others.
     dims = np.sort(np.array(cv2.minAreaRect(hull.astype(np.float32))[1]) * resolution)
@@ -231,7 +266,10 @@ def semantic_name(tracks, hull, resolution, neighbors):
     margin = scores[best] - (scores[ranked[1]] if len(ranked) > 1 else 0.0)
     winner = evidence[best]
     detail = ", ".join(
-        f"{e['cue']} in {e['views']} camera view{'s' if e['views'] != 1 else ''}"
+        (f"{e['cue']} in {e['specific_views']} of {e['views']} views "
+         f"with {e['supporting_cue']} at the same location"
+         if "supporting_cue" in e else
+         f"{e['cue']} in {e['views']} camera view{'s' if e['views'] != 1 else ''}")
         for e in winner
         if "cue" in e
     )

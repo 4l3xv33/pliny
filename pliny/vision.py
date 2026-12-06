@@ -3,6 +3,7 @@
 from hashlib import sha256
 import os
 from pathlib import Path
+import warnings
 
 import cv2
 import numpy as np
@@ -108,7 +109,15 @@ class LocalVision:
 
         self.torch = torch
         if device == "auto":
-            device = "cuda" if torch.cuda.is_available() else "cpu"
+            device = "cpu"
+            if torch.cuda.is_available():
+                # Driver discovery can succeed even when the GPU refuses allocations.
+                try:
+                    torch.empty(1, device="cuda")
+                except RuntimeError as error:
+                    warnings.warn(f"CUDA probe failed; using CPU for vision: {error}", RuntimeWarning)
+                else:
+                    device = "cuda"
         self.device = torch.device(device)
         if self.device.type == "cuda" and not torch.cuda.is_available():
             raise RuntimeError("CUDA requested but PyTorch cannot access this device.")

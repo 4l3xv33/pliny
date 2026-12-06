@@ -3,10 +3,34 @@
 import math
 
 import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+from scipy.spatial import cKDTree
+
+
+def _continuous_mask_patch(pixels, z, intrinsics):
+    """Find one dominant surface in the sparse samples of an extended mask."""
+    if len(z) < 8:
+        return None
+    # Compare adjacent image rays in metres at the nearer of the two depths.
+    # Allow depth to change along a tilted surface but break links across gaps.
+    rays_xy = pixels / np.array([intrinsics[0, 0], intrinsics[1, 1]])
+    distances, neighbors = cKDTree(rays_xy).query(rays_xy, k=7)
+    neighbors = neighbors[:, 1:]
+    lateral = distances[:, 1:] * np.minimum(z[:, None], z[neighbors])
+    jumps = np.abs(z[:, None] - z[neighbors])
+    rows, cols = np.nonzero((lateral <= 0.16) & (jumps <= 0.04 + 1.25 * lateral))
+    graph = coo_matrix((np.ones(len(rows)), (rows, neighbors[rows, cols])), shape=(len(z), len(z)))
+    _, labels = connected_components(graph, directed=False)
+    counts = np.bincount(labels)
+    largest = np.argmax(counts)
+    if counts[largest] < max(8, 2 * len(z) / 3):
+        return None
+    return labels == largest
 
 
 def localize(prediction, depth, intrinsics, base_from_optical, pose):
-    """Represent a visible patch by a measured point near the median optical depth."""
+    """Represent a depth-supported visible patch by an actual measured point."""
     pixels = np.asarray(prediction["pixels_uv"], dtype=int).reshape(-1, 2)
     h, w = depth.shape
     pixels = pixels[
@@ -24,7 +48,11 @@ def localize(prediction, depth, intrinsics, base_from_optical, pose):
     # unless a majority supports a single surface and report the residual spread.
     near = abs(z - median) <= max(0.10, 0.08 * median)
     if np.count_nonzero(near) < max(3, len(z) * 0.5):
-        return None
+        if "mask_area_px" not in prediction:
+            return None
+        near = _continuous_mask_patch(pixels, z, intrinsics)
+        if near is None:
+            return None
     pixels, z = pixels[near], z[near]
     center = np.median(pixels, axis=0)
     idx = np.argmin(np.sum((pixels - center) ** 2, axis=1))

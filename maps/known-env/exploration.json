@@ -1,0 +1,13 @@
+{
+  "layout": "course",
+  "map_origin_world": [
+    3.038360155946388,
+    -3.0093394441456636,
+    1.5415642845399622
+  ],
+  "scene": {
+    "base": "course-materials",
+    "path": "casas/large_house/large_house.xml",
+    "sha256": "2d401e2ea4ad5eb9a836084d5169443f737c42c9f393ac63c2fca134d13bade2"
+  }
+}

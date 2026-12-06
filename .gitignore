@@ -5,6 +5,10 @@ __pycache__/
 *.py[cod]
 runs/
 
+# Exported local surveys; only the bundled course map is shared.
+/maps/*
+!/maps/known-env/
+
 # colcon output from builds at the repository root
 /build/
 /install/

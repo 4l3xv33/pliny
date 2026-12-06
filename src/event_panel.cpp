@@ -1,20 +1,13 @@
 #include "event_panel.hpp"
 
-#include <QDir>
-#include <QFile>
-#include <QFileDialog>
-#include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
-#include <QMessageBox>
-#include <QProcess>
 #include <QPushButton>
 #include <QPlainTextEdit>
 #include <QScrollBar>
-#include <QTimer>
 #include <QVBoxLayout>
 #include <pluginlib/class_list_macros.hpp>
 #include <rviz_common/display_context.hpp>
@@ -37,76 +30,6 @@ EventPanel::EventPanel(QWidget * parent)
   layout->addWidget(filter_);
   layout->addWidget(history_);
 
-  const auto source = qEnvironmentVariable("PLINY_EXPORT_SOURCE");
-  const auto default_map = qEnvironmentVariable("PLINY_DEFAULT_MAP_DIR");
-  if (!source.isEmpty() && !default_map.isEmpty()) {
-    auto * save = new QPushButton(tr("Export map…"), this);
-    auto * timer = new QTimer(this);
-    auto * worker = new QProcess(this);
-    save->setEnabled(false);
-    save->setToolTip(tr("Available when Stretch finishes exploring."));
-    layout->addWidget(save);
-
-    connect(timer, &QTimer::timeout, this, [source, save, timer]() {
-      // The exploration process writes this final status after its map bundle.
-      QFile run(QDir(source).filePath("live-run.json"));
-      if (!run.open(QIODevice::ReadOnly)) {
-        return;
-      }
-      auto status = QJsonDocument::fromJson(run.readAll()).object()["status"].toString();
-      if (status == "finished") {
-        QDir directory(source);
-        for (const auto * name : {"map.yaml", "map.pgm", "rooms.json", "semantic-map.json",
-          "semantic-surfaces.ply", "survey-state.npz", "slam-surfaces.npz", "surface-votes.npz",
-          "exploration.json"})
-        {
-          const QFileInfo artifact(directory.filePath(name));
-          if (!artifact.isFile() || artifact.size() == 0) {
-            return;
-          }
-        }
-        timer->stop();
-        save->setToolTip(tr("Export the completed occupancy map, 3D survey and room outlines."));
-        save->setEnabled(true);
-      }
-    });
-    timer->start(1000);
-
-    connect(save, &QPushButton::clicked, this, [this, save, worker, source, default_map]() {
-      auto folder = QFileDialog::getExistingDirectory(this, tr("Export PLINY map to directory"), default_map);
-      if (folder.isEmpty()) {
-        return;
-      }
-      QStringList args{"-m", "pliny_launch.export_map", source, folder};
-      if (QFileInfo::exists(QDir(folder).filePath("map.yaml"))) {
-        const auto answer = QMessageBox::question(this, tr("Replace saved map?"),
-          tr("Replace the saved occupancy map, 3D survey and room outlines in %1?").arg(folder),
-          QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel);
-        if (answer != QMessageBox::Yes) {
-          return;
-        }
-        args.append("--replace");
-      }
-      save->setEnabled(false);
-      worker->setProperty("destination", folder);
-      worker->start("python3", args);
-    });
-    connect(worker, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
-      [this, save, worker](int code, QProcess::ExitStatus status) {
-        save->setEnabled(true);
-        if (status == QProcess::NormalExit && code == 0) {
-          Q_EMIT eventReceived(tr("Map exported to %1/map.yaml").arg(worker->property("destination").toString()));
-        } else {
-          QMessageBox::warning(this, tr("Map export failed"), QString::fromUtf8(worker->readAllStandardError()));
-        }
-      });
-    connect(worker, &QProcess::errorOccurred, this, [this, save, worker](QProcess::ProcessError error) {
-      if (error == QProcess::FailedToStart) {
-        save->setEnabled(true);
-        QMessageBox::warning(this, tr("Map export failed"), worker->errorString());
-      }
-    });
-  }
   connect(this, &EventPanel::eventReceived, this, [this](const QString & text) {
     events_.append(text);
     if (events_.size() > 500) {

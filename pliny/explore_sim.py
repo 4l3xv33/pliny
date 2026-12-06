@@ -15,7 +15,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from .assets import resolve_scene_assets
-from .course_scene import load_course_scene
+from .course_scene import course_xml, load_course_scene
 from .house import Box, FLOORS, HouseMap, _fixtures
 
 # Test-fixture displacements, in simulator axes. These are never published.
@@ -170,14 +170,13 @@ def _scene(layout):
 
 
 class ExploreSim:
-    def __init__(self, layout="course", jar_marker=True):
+    def __init__(self, layout="course", jar_marker=True, *, evaluate=True):
         self.layout = layout
         if layout == "course":
             self.model, self.data = load_course_scene()
-            course = Path(os.environ.get("CS685_MATERIALS", Path.home() / "ament_ws/src/cs685_fall26_materials"))
-            fixtures = _fixtures(course / "casas/large_house/large_house.xml")
-            self._house = HouseMap(fixtures)
-            self._original = self._house.fixtures
+            if evaluate:
+                self._house = HouseMap(_fixtures(course_xml()))
+                self._original = self._house.fixtures
         else:
             self.model, self._house, self._original = _scene(layout)
             self.data = mujoco.MjData(self.model)
@@ -189,9 +188,6 @@ class ExploreSim:
             return self.model.jnt_qposadr[self.model.body(body).jntadr[0]]
 
         base_q = address("base_link")
-        self._support_offsets = {
-            label: self._object_bottom_offset(body_name) for label, body_name in LABEL_BODIES.items()
-        }
         self._marker_geoms = np.array(
             [i for i in range(self.model.ngeom) if self.model.geom(i).name.startswith("jam_aruco_")],
             dtype=int,
@@ -229,6 +225,8 @@ class ExploreSim:
             for i in range(self.model.nsensor)
             if self.model.sensor(i).name.startswith("base_lidar")
         ][::2]
+        if not lidar:
+            raise ValueError("Exploration requires the Stretch base_lidar rangefinder sensors in the scene XML.")
         self._sites = self.model.sensor_objid[lidar]
         self._ranges = self.model.sensor_adr[lidar]
         self._maxima = self.model.sensor_cutoff[lidar]
@@ -268,7 +266,7 @@ class ExploreSim:
         joint = body.jntadr[0]
         q = self.model.jnt_qposadr[joint]
         v = self.model.jnt_dofadr[joint]
-        self.data.qpos[q : q + 3] = (x, y, support_z + self._support_offsets[label] + 0.0002)
+        self.data.qpos[q : q + 3] = (x, y, support_z + self._object_bottom_offset(LABEL_BODIES[label]) + 0.0002)
         self.data.qpos[q + 3 : q + 7] = (math.cos(yaw / 2), 0.0, 0.0, math.sin(yaw / 2))
         self.data.qvel[v : v + 6] = 0.0
         mujoco.mj_forward(self.model, self.data)

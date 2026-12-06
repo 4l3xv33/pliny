@@ -212,7 +212,10 @@ def explore(out, layout, max_steps, perception, jar_marker=True, *, live=None, c
     from .explore_sim import ExploreSim
     from .exploration import FrontierExplorer
 
-    sim = ExploreSim(layout=layout, jar_marker=jar_marker)
+    # The live mapper needs only sensor data. Course-only ground-truth fixtures
+    # and floor names are used by the standalone evaluation workflow.
+    evaluate = live is None
+    sim = ExploreSim(layout=layout, jar_marker=jar_marker, evaluate=evaluate)
     try:
         # The stowed Stretch collision geometry extends 0.31 m from its base.
         if controller is None:
@@ -258,19 +261,17 @@ def explore(out, layout, max_steps, perception, jar_marker=True, *, live=None, c
             status = "stopped"
         save_progress(out, controller, views, path, layout, step, status, sim._start.tolist())
         save_route_preview(out, controller, path)
-        # Privileged scene truth is isolated here, after all control has finished.
-        truth = sim.evaluate()
-        truth["jar_marker_mounted"] = jar_marker
-        rows, cols = np.where(controller.grid >= 0)
-        known = (
-            np.column_stack((cols + 0.5, rows + 0.5)) * controller.resolution + controller.origin
-        )
-        truth["map_coverage"] = sim.coverage(known, controller.resolution)
-        rows, cols = np.where(controller.grid == 0)
-        free = np.column_stack((cols + 0.5, rows + 0.5)) * controller.resolution + controller.origin
-        truth["free_space_coverage"] = sim.coverage(free, controller.resolution)
-        truth["localization_error"] = position_errors(path, views, truth)
-        write_json(out / "evaluation.json", truth)
+        if evaluate:
+            truth = sim.evaluate()
+            truth["jar_marker_mounted"] = jar_marker
+            rows, cols = np.where(controller.grid >= 0)
+            known = np.column_stack((cols + 0.5, rows + 0.5)) * controller.resolution + controller.origin
+            truth["map_coverage"] = sim.coverage(known, controller.resolution)
+            rows, cols = np.where(controller.grid == 0)
+            free = np.column_stack((cols + 0.5, rows + 0.5)) * controller.resolution + controller.origin
+            truth["free_space_coverage"] = sim.coverage(free, controller.resolution)
+            truth["localization_error"] = position_errors(path, views, truth)
+            write_json(out / "evaluation.json", truth)
         if perception:
             perception.save(out)
         if live is not None:

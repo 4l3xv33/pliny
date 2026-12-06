@@ -4,12 +4,13 @@ import math
 import json
 from pathlib import Path
 
+import mujoco
 import numpy as np
 
 from .physics import KitchenPhysics
 from .course_scene import course_xml, load_course_scene
 from .drive import base_pose, follow_route
-from .house import HouseMap, _fixtures
+from .house import FLOORS, HouseMap, _fixtures
 from .mapping import StretchMapper
 from .planning import transition
 
@@ -25,7 +26,14 @@ class CoursePhysics(KitchenPhysics):
     def __init__(self, *, resume_exploration=None, course_map=None):
         self.model, self.data = load_course_scene()
         self.scene_path = course_xml()
-        self.house = HouseMap(_fixtures(self.scene_path))
+        fixtures = _fixtures(self.scene_path)
+        missing = FLOORS - {fixture.name for fixture in fixtures}
+        missing.update(name for name in self.objects.values()
+                       if mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, name) < 0)
+        if missing:
+            raise ValueError(f"Physical delivery in {self.scene_path} requires the course stations and objects. "
+                             f"Missing: {', '.join(sorted(missing))}. This scene can still be explored.")
+        self.house = HouseMap(fixtures)
         self.renderer = self.on_motion = self.on_event = None
         self.mapper = StretchMapper(self.model)
         self.held = self._carry_check = False

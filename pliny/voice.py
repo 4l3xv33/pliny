@@ -8,8 +8,10 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import time
 
 from .translate import PROJECT
@@ -53,8 +55,9 @@ def decision(text):
 class Inbox:
     """Each listening turn accepts a new completed WAV, ignoring earlier button holds."""
 
-    def __init__(self, folder):
+    def __init__(self, folder, session_folder=None):
         self.folder = folder
+        self.session_folder = session_folder
 
     def snapshot(self):
         return {p.stem for p in self.folder.glob("PLINY-*") if p.suffix in (".wav", ".part")}
@@ -63,6 +66,10 @@ class Inbox:
         while running():
             for path in sorted(self.folder.glob("PLINY-*.wav")):
                 if path.stem not in seen:
+                    if self.session_folder is not None:
+                        # Claim only a recording accepted for this listening turn.
+                        # The shared receiver can continue serving other callers.
+                        return Path(shutil.move(path, self.session_folder / path.name))
                     return path
             time.sleep(0.1)
         raise KeyboardInterrupt
@@ -208,7 +215,7 @@ def main(argv=None):
     parser.add_argument("--course-map", type=Path, help="Course survey directory for navigation")
     parser.add_argument("--server")
     parser.add_argument("--rviz-input", metavar="TOPIC_BASE", help="Accept typed RViz requests on this ROS topic base")
-    parser.add_argument("--recordings", type=Path, default=RECORDINGS)
+    parser.add_argument("--recordings", type=Path, help="Read new WAV files from an external inbox")
     parser.add_argument("--out", type=Path)
     parser.add_argument("--speaker", choices=["atom", "laptop"], default="atom")
     parser.add_argument("--execution", choices=["survey", "house", "course"], default="survey")
@@ -216,11 +223,14 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.execution != "survey" and (args.survey or args.world):
         parser.error("House execution uses the MuJoCo scene as its world.")
-    args.out = (args.out or PROJECT / "runs" / datetime.now().strftime("voice-%Y%m%d-%H%M%S-%f")).resolve()
-    args.out.mkdir(parents=True, exist_ok=True)
     with ExitStack() as resources:
+        if args.out is None:
+            args.out = Path(resources.enter_context(TemporaryDirectory(prefix="pliny-voice-")))
+        args.out = args.out.expanduser().resolve()
+        args.out.mkdir(parents=True, exist_ok=True)
         if not args.rviz_input:
-            args.recordings = args.recordings.expanduser().resolve()
+            capture_to = args.out if args.recordings is None else None
+            args.recordings = (args.recordings or RECORDINGS).expanduser().resolve()
             args.recordings.mkdir(parents=True, exist_ok=True)
             lock = resources.enter_context((args.recordings / ".pliny-voice.lock").open("a"))
             try:
@@ -284,7 +294,7 @@ def main(argv=None):
                             previous_error = str(error)
                         time.sleep(1)
             if running():
-                conversation(args, planner, speech, Inbox(args.recordings), event, running)
+                conversation(args, planner, speech, Inbox(args.recordings, capture_to), event, running)
         except (KeyboardInterrupt, ExternalShutdownException):
             pass
         finally:

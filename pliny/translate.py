@@ -16,7 +16,7 @@ from .pipeline import run_request, write_json
 from .planning import PlanningError
 
 PROJECT = Path(__file__).resolve().parents[1]
-DEFAULT_COURSE_WORLD = PROJECT / "maps" / "course-house" / "initial-world.json"
+DEFAULT_COURSE_WORLD = PROJECT / "maps" / "known-env" / "initial-world.json"
 MODEL_ALIAS = "pliny-qwen3-4b"
 
 

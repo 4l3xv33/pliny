@@ -71,18 +71,23 @@ def _top_patches(semantic):
     # A nearly level patch or box with a few centimetres of horizontal extent
     # is stronger support evidence than a labeled vertical face of a fixture.
     patches = defaultdict(list)
-    for frame in semantic.get("frames", []):
-        for pred in frame.get("predictions", []):
-            if (
-                pred.get("label") not in SUPPORTS
-                or "sample_bounds_m" not in pred
-                or "track" not in pred
-            ):
-                continue
-            low, high = np.asarray(pred["sample_bounds_m"], dtype=float)
-            extent = high - low
-            if max(extent[:2]) >= 0.08 and extent[2] <= 0.12 and 0.18 <= high[2] <= 1.5:
-                patches[pred["track"]].append([low.tolist(), high.tolist()])
+    if "frames" in semantic:
+        bounds = (
+            (pred["track"], pred["sample_bounds_m"])
+            for frame in semantic["frames"]
+            for pred in frame.get("predictions", [])
+            if pred.get("label") in SUPPORTS and "track" in pred and "sample_bounds_m" in pred
+        )
+    else:
+        bounds = (
+            (i, sample) for i, track in enumerate(semantic["tracks"])
+            if track["label"] in SUPPORTS for sample in track.get("sample_bounds_m", [])
+        )
+    for track_id, sample in bounds:
+        low, high = np.asarray(sample, dtype=float)
+        extent = high - low
+        if max(extent[:2]) >= 0.08 and extent[2] <= 0.12 and 0.18 <= high[2] <= 1.5:
+            patches[track_id].append([low.tolist(), high.tolist()])
     return patches
 
 
